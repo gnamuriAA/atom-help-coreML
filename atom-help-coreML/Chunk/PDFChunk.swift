@@ -16,12 +16,36 @@ struct PDFChunk {
 }
 
 class ChunkGenerator {
-    // MARK: - Normalization
-    private func normalizeText(_ text: String) -> String {
+    // MARK: - Page → Chunk conversion
+    func chunkPages(docName: String,
+                    pages: [PDFPageText],
+                    maxChars: Int = 900,
+                    overlapChars: Int = 150) -> [PDFChunk] {
+
+        var out: [PDFChunk] = []
+        out.reserveCapacity(pages.count * 2)
+
+        for page in pages {
+            let chunkTexts = makeChunks(from: page.text, maxChars: maxChars, overlapChars: overlapChars)
+            for (idx, chunkText) in chunkTexts.enumerated() {
+                out.append(PDFChunk(
+                    docName: docName,
+                    pageNumber: page.pageNumber,
+                    chunkIndexOnPage: idx,
+                    text: chunkText
+                ))
+            }
+        }
+        return out
+    }
+}
+// MARK: - Normalization
+private extension ChunkGenerator {
+    func normalizeText(_ text: String) -> String {
         let replaced = text
             .replacingOccurrences(of: "\r", with: "\n")
             .replacingOccurrences(of: "\t", with: " ")
-
+        
         // Clean each line (collapse multiple spaces)
         let lines = replaced
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -30,53 +54,53 @@ class ChunkGenerator {
                     .replacingOccurrences(of: #" {2,}"#, with: " ", options: .regularExpression)
                     .trimmingCharacters(in: .whitespaces)
             }
-
+        
         // Collapse excessive blank lines
         return lines
             .joined(separator: "\n")
             .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
-
+}
     // MARK: - Sentence splitting (iOS-native)
-
-    private func splitIntoSentences(_ text: String) -> [String] {
+private extension ChunkGenerator {
+    func splitIntoSentences(_ text: String) -> [String] {
         let clean = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return [] }
-
+        
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.string = clean
-
+        
         var out: [String] = []
         out.reserveCapacity(32)
-
+        
         tokenizer.enumerateTokens(in: clean.startIndex..<clean.endIndex) { range, _ in
             let s = clean[range].trimmingCharacters(in: .whitespacesAndNewlines)
             if !s.isEmpty { out.append(String(s)) }
             return true
         }
-
+        
         return out.isEmpty ? [clean] : out
     }
-
+}
     // MARK: - Hard split fallback (rare)
-
-    private func hardSplit(_ text: String, maxChars: Int, overlapChars: Int) -> [String] {
+private extension ChunkGenerator {
+    func hardSplit(_ text: String, maxChars: Int, overlapChars: Int) -> [String] {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard clean.count > maxChars else { return [clean] }
-
+        
         var out: [String] = []
         out.reserveCapacity((clean.count / maxChars) + 2)
-
+        
         var start = clean.startIndex
-
+        
         while start < clean.endIndex {
             let end = clean.index(start, offsetBy: maxChars, limitedBy: clean.endIndex) ?? clean.endIndex
             let piece = String(clean[start..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
             if !piece.isEmpty { out.append(piece) }
-
+            
             if end == clean.endIndex { break }
-
+            
             // Overlap
             if overlapChars > 0 {
                 start = clean.index(end, offsetBy: -overlapChars, limitedBy: clean.startIndex) ?? clean.startIndex
@@ -84,16 +108,17 @@ class ChunkGenerator {
                 start = end
             }
         }
-
+        
         return out
     }
+}
 
     // MARK: - Chunking core
-
+private extension ChunkGenerator {
     /// Produces chunks up to `maxChars`, preferring paragraph boundaries.
     /// If a paragraph exceeds `maxChars`, it falls back to sentence splitting.
     /// Adds `overlapChars` overlap between consecutive chunks.
-    private func makeChunks(from text: String, maxChars: Int = 900, overlapChars: Int = 150) -> [String] {
+    func makeChunks(from text: String, maxChars: Int = 900, overlapChars: Int = 150) -> [String] {
         let clean = normalizeText(text)
         guard !clean.isEmpty else { return [] }
         if clean.count <= maxChars { return [clean] }
@@ -167,30 +192,5 @@ class ChunkGenerator {
             }
         }
         return overlapped
-    }
-
-    // MARK: - Page → Chunk conversion
-
-    func chunkPages(docName: String,
-                    pages: [PDFPageText],
-                    maxChars: Int = 900,
-                    overlapChars: Int = 150) -> [PDFChunk] {
-
-        var out: [PDFChunk] = []
-        out.reserveCapacity(pages.count * 2)
-
-        for page in pages {
-            let chunkTexts = makeChunks(from: page.text, maxChars: maxChars, overlapChars: overlapChars)
-            for (idx, chunkText) in chunkTexts.enumerated() {
-                out.append(PDFChunk(
-                    docName: docName,
-                    pageNumber: page.pageNumber,
-                    chunkIndexOnPage: idx,
-                    text: chunkText
-                ))
-            }
-        }
-
-        return out
     }
 }
