@@ -11,23 +11,34 @@ import PDFKit
 struct PDFPageText {
     let pageNumber: Int
     let text: String
+    let pdfName: String
+}
+
+enum PDFFile: String, CaseIterable {
+    case pin_change
+    case ipad_accessories
+    case wifi_set_up
 }
 
 class PDFTextExtractionModel: ObservableObject {
     @Published  var pages: [PDFPageText] = []
+    let pdfFiles = [PDFFile.pin_change, PDFFile.ipad_accessories, PDFFile.wifi_set_up]
 
     func extractTextWithPDFKit() {
-        guard let pdfURL = Bundle.main.url(forResource: "pin_change", withExtension: "pdf"), let doc = PDFDocument(url: pdfURL) else {
-            print("Failed to load PDF file")
-            return
-        }
+        pages = []
+        for file in pdfFiles {
+            guard let pdfURL = Bundle.main.url(forResource: file.rawValue, withExtension: "pdf"), let doc = PDFDocument(url: pdfURL) else {
+                print("Failed to load PDF file")
+                return
+            }
 
-        for i in 0..<doc.pageCount {
-            let text = doc.page(at: i)?.string ?? ""
-            let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            
-            if !trimmedText.isEmpty {
-                pages.append(.init(pageNumber: i + 1, text: trimmedText))
+            for i in 0..<doc.pageCount {
+                let text = doc.page(at: i)?.string ?? ""
+                let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                
+                if !trimmedText.isEmpty {
+                    pages.append(.init(pageNumber: i + 1, text: trimmedText, pdfName: file.rawValue))
+                }
             }
         }
     }

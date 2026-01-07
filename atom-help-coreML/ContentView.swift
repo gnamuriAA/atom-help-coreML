@@ -11,9 +11,9 @@ struct ContentView: View {
     @StateObject var model = PDFTextExtractionModel()
     var body: some View {
         VStack {
-            List(model.pages, id: \.pageNumber) { page in
+            List(model.pages, id: \.text) { page in
                 HStack {
-                    Text("Page \(page.pageNumber):")
+                    Text("\(page.pdfName) \(page.pageNumber):")
 
                     Text(page.text)
                         .bold()
