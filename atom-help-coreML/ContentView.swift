@@ -8,14 +8,23 @@
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject var model = PDFTextExtractionModel()
     var body: some View {
         VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+            List(model.pages, id: \.pageNumber) { page in
+                HStack {
+                    Text("Page \(page.pageNumber):")
+
+                    Text(page.text)
+                        .bold()
+                }
+            }
+            Button {
+                model.extractTextWithPDFKit()
+            } label: {
+                Text("Load Data!")
+            }
         }
-        .padding()
     }
 }
 
