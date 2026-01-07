@@ -50,4 +50,9 @@ struct AzureOpenAIEmbeddingsClient {
         let sorted = decoded.data.sorted { $0.index < $1.index }
         return sorted.map{ $0.embedding }
     }
+
+    func embed(text: String) async throws -> [Float] {
+        let array = try await embed(texts: [text])
+        return array[0]
+    }
 }
