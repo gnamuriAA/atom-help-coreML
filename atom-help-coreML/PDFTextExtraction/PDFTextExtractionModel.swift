@@ -24,12 +24,12 @@ class PDFTextExtractionModel: ObservableObject {
     @Published  var pages: [PDFPageText] = []
     let pdfFiles = [PDFFile.pin_change, PDFFile.ipad_accessories, PDFFile.wifi_set_up]
 
-    func extractTextWithPDFKit() {
+    func extractTextWithPDFKit() -> [PDFPageText] {
         pages = []
         for file in pdfFiles {
             guard let pdfURL = Bundle.main.url(forResource: file.rawValue, withExtension: "pdf"), let doc = PDFDocument(url: pdfURL) else {
                 print("Failed to load PDF file")
-                return
+                return []
             }
 
             for i in 0..<doc.pageCount {
@@ -41,5 +41,6 @@ class PDFTextExtractionModel: ObservableObject {
                 }
             }
         }
+        return pages
     }
 }
