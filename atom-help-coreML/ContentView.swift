@@ -8,21 +8,23 @@
 import SwiftUI
 
 struct ContentView: View {
-    @ObservedObject var model: PDFTextExtractionModel
+    @ObservedObject var model: RAGViewModel
+    @Environment(\.modelContext) var modelContext
     var body: some View {
         VStack {
-            List(model.pages, id: \.text) { page in
-                HStack {
-                    Text("\(page.pdfName) \(page.pageNumber):")
-
-                    Text(page.text)
-                        .bold()
+            if let qaService = model.qaService {
+                NavigationStack {
+                    ChatView(qaService: qaService)
                 }
+            } else {
+                Text("Failed to load chat service")
             }
 
             if model.pages.isEmpty {
                 Button {
-                    model.extractTextWithPDFKit()
+                    Task {
+                        await model.generateChunksAndStoreEmbeddings()
+                    }
                 } label: {
                     Text("Load Data!")
                 }

@@ -40,7 +40,27 @@ class RetrieverModel {
         return denom == 0 ? -1 : dot / denom
     }
 
-    func topK(for questionEmbedding: [Float], k: Int = 6) throws -> [RetrievedChunk] {
+    @MainActor
+    func debugCounts(modelContext: ModelContext) throws {
+        let all = try modelContext.fetch(FetchDescriptor<ChunkRecord>())
+        let withEmbedding = try modelContext.fetch(
+            FetchDescriptor<ChunkRecord>(predicate: #Predicate { $0.embeddings != nil })
+        )
+        let withEmbeddingAndDim = try modelContext.fetch(
+            FetchDescriptor<ChunkRecord>(predicate: #Predicate { $0.embeddings != nil && $0.embeddingDim != nil })
+        )
+
+        print("Total records: \(all.count)")
+        print("Records with embedding: \(withEmbedding.count)")
+        print("Records with embedding+dim: \(withEmbeddingAndDim.count)")
+
+        if let sample = withEmbeddingAndDim.first {
+            print("Sample doc=\(sample.docName) page=\(sample.pageNumber) dim=\(sample.embeddingDim ?? -1) embBytes=\(sample.embeddings?.count ?? 0)")
+        }
+    }
+
+    @MainActor func topK(for questionEmbedding: [Float], k: Int = 6) throws -> [RetrievedChunk] {
+        try debugCounts(modelContext: modelContext)
         let desc = FetchDescriptor<ChunkRecord>(
             predicate: #Predicate { $0.embeddings != nil && $0.embeddingDim != nil }
         )

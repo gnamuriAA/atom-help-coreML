@@ -18,7 +18,7 @@ final class ChunkEmbeddingIndexer {
     }
 
     /// Insert chunks into SwiftData (without embeddings) then compute embeddings and update.
-    
+    @MainActor
     func index(chunks: [PDFChunk],
                batchSize: Int = 16,
                maxTextChars: Int = 1800) async throws {
@@ -42,25 +42,76 @@ final class ChunkEmbeddingIndexer {
         while i < records.count {
             let end = min(i + batchSize, records.count)
             let batch = Array(records[i..<end])
-            
             let inputs = batch.map(\.text)
             let vectors = try await client.embed(texts: inputs)
-            
-            for (rec, vec) in zip(batch, vectors) {
-                rec.embeddings = floatsToData(vec)
-                rec.embeddingDim = vec.count
+            guard vectors.count == inputs.count else {
+                throw NSError(domain: "ChunkEmbeddingIndexer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Mismatch in embeddings count"])
             }
-            
+            guard vectors.allSatisfy({ !$0.isEmpty }) else {
+                throw NSError(domain: "ChunkEmbeddingIndexer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Empty embeddings"])
+            }
+            for idx in 0..<batch.count {
+                let rec = batch[idx]
+                let vec = vectors[idx]
+                let data = floatsToData(vec)
+                rec.embeddings = data
+                rec.embeddingDim = vec.count
+                print("[DEBUG] Updated: doc=\(rec.docName) page=\(rec.pageNumber) chunk=\(rec.chunkIndexOnPage) bytes=\(data.count) dim=\(vec.count)")
+            }
             try modelContext.save()
+            
+            do {
+                let all = try modelContext.fetch(FetchDescriptor<ChunkRecord>())
+                print("[DEBUG] Record count after embedding update: \(all.count)")
+            } catch {
+                print("[ERROR] Fetch after embedding update failed: \(error)")
+            }
+            if let first = batch.first {
+                let docName = first.docName
+                let pageNumber = first.pageNumber
+                let chunkIndexOnPage = first.chunkIndexOnPage
+                let p = #Predicate<ChunkRecord> {
+                    $0.docName == docName &&
+                    $0.pageNumber == pageNumber &&
+                    $0.chunkIndexOnPage == chunkIndexOnPage
+                }
+                do {
+                    let fetched = try modelContext.fetch(FetchDescriptor<ChunkRecord>(predicate: p)).first
+                    print("Verify: embedding bytes = \(fetched?.embeddings?.count ?? 0), dim = \(fetched?.embeddingDim ?? -1)")
+                } catch {
+                    print("[ERROR] Fetch for verification failed: \(error)")
+                }
+            }
             i = end
+        }
+        try debugCounts(modelContext: modelContext)
+    }
+
+    @MainActor
+    func debugCounts(modelContext: ModelContext) throws {
+        let all = try modelContext.fetch(FetchDescriptor<ChunkRecord>())
+        let withEmbedding = try modelContext.fetch(
+            FetchDescriptor<ChunkRecord>(predicate: #Predicate { $0.embeddings != nil })
+        )
+        let withEmbeddingAndDim = try modelContext.fetch(
+            FetchDescriptor<ChunkRecord>(predicate: #Predicate { $0.embeddings != nil && $0.embeddingDim != nil })
+        )
+
+        print("Total records: \(all.count)")
+        print("Records with embedding: \(withEmbedding.count)")
+        print("Records with embedding+dim: \(withEmbeddingAndDim.count)")
+
+        if let sample = withEmbeddingAndDim.first {
+            print("Sample doc=\(sample.docName) page=\(sample.pageNumber) dim=\(sample.embeddingDim ?? -1) embBytes=\(sample.embeddings?.count ?? 0)")
         }
     }
 }
 
 
 fileprivate func floatsToData(_ floats: [Float]) -> Data {
-    var copy = floats
-    return Data(bytes: &copy, count: copy.count * MemoryLayout<Float>.size)
+    floats.withUnsafeBufferPointer { buffer in
+        Data(buffer: buffer)
+    }
 }
 
 func dataToFloats(_ data: Data) -> [Float] {

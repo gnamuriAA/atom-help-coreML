@@ -52,7 +52,7 @@ struct ChatView: View {
                 .lineLimit(1...4)
             
             Button {
-                
+                send()
             } label: {
                 Image(systemName: "paperplane.fill")
                     .font(.system(size: 28))
