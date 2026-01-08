@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject var model = PDFTextExtractionModel()
+    @ObservedObject var model: PDFTextExtractionModel
     var body: some View {
         VStack {
             List(model.pages, id: \.text) { page in
@@ -19,15 +19,14 @@ struct ContentView: View {
                         .bold()
                 }
             }
-            Button {
-                model.extractTextWithPDFKit()
-            } label: {
-                Text("Load Data!")
+
+            if model.pages.isEmpty {
+                Button {
+                    model.extractTextWithPDFKit()
+                } label: {
+                    Text("Load Data!")
+                }
             }
         }
     }
-}
-
-#Preview {
-    ContentView()
 }

@@ -9,9 +9,13 @@ import SwiftUI
 
 @main
 struct atom_help_coreMLApp: App {
+    @StateObject var dataExtractionModel = PDFTextExtractionModel()
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(model: dataExtractionModel)
+                .onAppear {
+                    dataExtractionModel.extractTextWithPDFKit()
+                }
         }
     }
 }

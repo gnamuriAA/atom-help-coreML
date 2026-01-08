@@ -20,11 +20,23 @@ enum PDFFile: String, CaseIterable {
     case wifi_set_up
 }
 
+enum Status {
+    case notStarted
+    case inProgress
+    case completed
+}
+
 class PDFTextExtractionModel: ObservableObject {
-    @Published  var pages: [PDFPageText] = []
+    @Published var pages: [PDFPageText] = []
+    @Published var status: Status = .notStarted
     let pdfFiles = [PDFFile.pin_change, PDFFile.ipad_accessories, PDFFile.wifi_set_up]
 
+    @discardableResult
     func extractTextWithPDFKit() -> [PDFPageText] {
+        guard status == .notStarted else {
+            return pages
+        }
+        status = .inProgress
         pages = []
         for file in pdfFiles {
             guard let pdfURL = Bundle.main.url(forResource: file.rawValue, withExtension: "pdf"), let doc = PDFDocument(url: pdfURL) else {
@@ -41,6 +53,7 @@ class PDFTextExtractionModel: ObservableObject {
                 }
             }
         }
+        status = .completed
         return pages
     }
 }
