@@ -20,39 +20,16 @@ struct ContentView: View {
     @State private var importError: String?
 
     var body: some View {
-        VStack {
-            if let qaService = model.qaService {
-                if embedProgress.isVisible, let progress = embedProgress.progress {
-                    Group {
-                        Spacer()
-                        EmbeddingProgressBanner(progress: progress)
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                        Spacer()
-                    }
-                } else {
-
-                    header
-
-                    NavigationStack {
-                        ChatView(qaService: qaService, selectedDocumentNames: $selectedDoc)
-                            .environmentObject(embedProgress)
-                    }
+        TabView {
+            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc)
+                .tabItem {
+                    Label("Chat", systemImage: "message")
                 }
-            } else {
-                Text("Failed to load chat service")
-            }
 
-            if model.pages.isEmpty {
-                Button {
-                    Task {
-                        try await model.generateChunksAndStoreEmbeddings { progress in
-                            embedProgress.update(progress)
-                        }
-                    }
-                } label: {
-                    Text("Load Data!")
+            PDFListView()
+                .tabItem {
+                    Label("PDFs", systemImage: "doc.text")
                 }
-            }
         }
         .onAppear {
             model.configureContext(modelContext: modelContext)
@@ -61,7 +38,6 @@ struct ContentView: View {
                     try await model.generateChunksAndStoreEmbeddings { progress in
                         embedProgress.update(progress)
                     }
-                    reloadDocs()
                 } catch {
                     embedProgress.update(DetailedEmbeddingProgress(phase: .failed, completed: 0, total: 0, docName: error.localizedDescription, pageNumber: nil, chunkIndexOnPage: nil, batchStart: nil, batchEnd: nil, batchSize: nil))
                 }
@@ -77,50 +53,6 @@ struct ContentView: View {
         }
     }
 
-    private var header: some View {
-        HStack {
-            Text("Atom Help with CoreML")
-                .font(.largeTitle)
-            Spacer()
-            
-            PDFPickerMenu(embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
-                showImporter = true
-            }
-
-            Button {
-                reloadDocs()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
-        }
-        .padding()
-        .background(.thinMaterial)
-    }
-
-    func reloadDocs() {
-        do {
-            embeddedDoc = try fetchEmbeddedDocNames(modelContext: modelContext)
-
-            if let selectedDoc, !embeddedDoc.contains(selectedDoc) {
-                self.selectedDoc = nil
-            }
-        } catch {
-            importError = "Failed to fetch embedded document names: \(error.localizedDescription)"
-        }
-    }
-
-    @MainActor
-    private func fetchEmbeddedDocNames(modelContext: ModelContext) throws -> [String] {
-        let desc = FetchDescriptor<ChunkRecord>(
-            predicate: #Predicate { $0.embeddings != nil }
-        )
-
-        let records = try modelContext.fetch(desc)
-        let names = Set(records.compactMap { $0.docName })
-        return names.sorted()
-    }
-
     private func handleImport(_ result: Result<[URL], Error>) {
         do {
             let urls = try result.get()
@@ -133,7 +65,6 @@ struct ContentView: View {
             
             Task { @MainActor in
                 self.selectedDoc = newDocName
-                self.reloadDocs()
             }
         } catch {
             importError = "Failed to import PDF: \(error.localizedDescription)"
@@ -187,5 +118,101 @@ struct PDFPickerMenu: View {
             }
             .font(.subheadline)
         }
+    }
+}
+
+
+struct AtomChatView: View {
+
+    @ObservedObject var model: RAGViewModel
+    @ObservedObject var embedProgress: GlobalEmbeddingProgressViewModel
+    @Binding var selectedDoc: String?
+    @Binding var embeddedDoc: [String]
+    @Environment(\.modelContext) private var modelContext
+    @State private var showImporter = false
+    @State private var importError: String?
+    
+    var body: some View {
+        VStack {
+            if let qaService = model.qaService {
+                if embedProgress.isVisible, let progress = embedProgress.progress {
+                    Group {
+                        Spacer()
+                        EmbeddingProgressBanner(progress: progress)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                        Spacer()
+                    }
+                } else {
+
+                    header
+
+                    NavigationStack {
+                        ChatView(qaService: qaService, selectedDocumentNames: $selectedDoc)
+                            .environmentObject(embedProgress)
+                    }
+                }
+            } else {
+                Text("Failed to load chat service")
+            }
+
+            if model.pages.isEmpty {
+                Button {
+                    Task {
+                        try await model.generateChunksAndStoreEmbeddings { progress in
+                            embedProgress.update(progress)
+                        }
+                    }
+                } label: {
+                    Text("Load Data!")
+                }
+            }
+        }
+        .onAppear {
+            reloadDocs()
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Text("Atom Help with CoreML")
+                .font(.largeTitle)
+            Spacer()
+            
+            PDFPickerMenu(embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
+                showImporter = true
+            }
+
+            Button {
+                reloadDocs()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.plain)
+        }
+        .padding()
+        .background(.thinMaterial)
+    }
+
+    func reloadDocs() {
+        do {
+            embeddedDoc = try fetchEmbeddedDocNames(modelContext: modelContext)
+
+            if let selectedDoc, !embeddedDoc.contains(selectedDoc) {
+                self.selectedDoc = nil
+            }
+        } catch {
+            importError = "Failed to fetch embedded document names: \(error.localizedDescription)"
+        }
+    }
+
+    @MainActor
+    private func fetchEmbeddedDocNames(modelContext: ModelContext) throws -> [String] {
+        let desc = FetchDescriptor<ChunkRecord>(
+            predicate: #Predicate { $0.embeddings != nil }
+        )
+
+        let records = try modelContext.fetch(desc)
+        let names = Set(records.compactMap { $0.docName })
+        return names.sorted()
     }
 }
