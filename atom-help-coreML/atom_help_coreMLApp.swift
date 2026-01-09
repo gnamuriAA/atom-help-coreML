@@ -14,7 +14,9 @@ struct atom_help_coreMLApp: App {
     @StateObject var viewModel = RAGViewModel()
     var body: some Scene {
         WindowGroup {
-            ContentView(model: viewModel)
+            NavigationStack {
+                ContentView(model: viewModel)
+            }
         }
         .modelContainer(for: ChunkRecord.self)
     }
@@ -46,7 +48,7 @@ final class RAGViewModel: ObservableObject {
     }
     
     @MainActor
-    func generateChunksAndStoreEmbeddings() async throws {
-        try await ragGenerationModel.generateEmbeddings()
+    func generateChunksAndStoreEmbeddings(progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
+        try await ragGenerationModel.generateEmbeddings(progress: progress)
     }
 }

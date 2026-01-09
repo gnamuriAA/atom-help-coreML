@@ -21,29 +21,67 @@ final class ChunkEmbeddingIndexer {
     @MainActor
     func index(chunks: [PDFChunk],
                batchSize: Int = 16,
-               maxTextChars: Int = 1800) async throws {
+               maxTextChars: Int = 1800,
+               onProgress: ((DetailedEmbeddingProgress) -> Void)? = nil) async throws {
         
         // 1) Insert chunk records
         var records: [ChunkRecord] = []
         records.reserveCapacity(chunks.count)
 
-        for c in chunks {
+        for (idx, c) in chunks.enumerated() {
             let text = c.text.prefix(maxTextChars)
             let trimmed = String(text)
             let rec = ChunkRecord(docName: c.docName, pageNumber: c.pageNumber, chunkIndexOnPage: c.chunkIndexOnPage, text: trimmed)
             modelContext.insert(rec)
             records.append(rec)
+            
+            // Update progress every ~10 inserts to avoid UI spam
+            if idx % 10 == 0 || idx == chunks.count - 1 {
+                onProgress?(
+                    DetailedEmbeddingProgress(phase: .inserting,
+                                              completed: idx + 1,
+                                              total: chunks.count,
+                                              docName: c.docName,
+                                              pageNumber: c.pageNumber,
+                                              chunkIndexOnPage: c.chunkIndexOnPage,
+                                              batchStart: nil,
+                                              batchEnd: nil,
+                                              batchSize: nil)
+                )
+            }
         }
 
+        onProgress?(
+            DetailedEmbeddingProgress(phase: .saving,
+                                      completed: records.count,
+                                      total: chunks.count,
+                                      docName: records.last?.docName,
+                                      pageNumber: records.last.map { $0.pageNumber },
+                                      chunkIndexOnPage: records.last.map { $0.chunkIndexOnPage },
+                                      batchStart: nil,
+                                      batchEnd: nil,
+                                      batchSize: nil)
+        )
+        
         try modelContext.save()
 
         // 2) Compute embeddings in batches and update records
+        var completed = 0
         var i = 0
         while i < records.count {
             let end = min(i + batchSize, records.count)
             let batch = Array(records[i..<end])
             let inputs = batch.map(\.text)
-            let vectors = try await client.embed(texts: inputs)
+            
+            let first = batch.first
+            onProgress?(
+                DetailedEmbeddingProgress(phase: .embedding, completed: completed, total: chunks.count, docName: first?.docName, pageNumber: first.map { $0.pageNumber }, chunkIndexOnPage: first.map { $0.chunkIndexOnPage }, batchStart: i, batchEnd: end, batchSize: batch.count)
+            )
+            
+            let vectors: [[Float]] = try await Task.detached(priority: .userInitiated) {
+                try await self.client.embed(texts: inputs)
+            }.value
+            
             guard vectors.count == inputs.count else {
                 throw NSError(domain: "ChunkEmbeddingIndexer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Mismatch in embeddings count"])
             }
@@ -56,54 +94,49 @@ final class ChunkEmbeddingIndexer {
                 let data = floatsToData(vec)
                 rec.embeddings = data
                 rec.embeddingDim = vec.count
-                print("[DEBUG] Updated: doc=\(rec.docName) page=\(rec.pageNumber) chunk=\(rec.chunkIndexOnPage) bytes=\(data.count) dim=\(vec.count)")
             }
+
+            onProgress?(
+                DetailedEmbeddingProgress(phase: .saving,
+                                          completed: completed,
+                                          total: chunks.count,
+                                          docName: first?.docName,
+                                          pageNumber: first.map { $0.pageNumber },
+                                          chunkIndexOnPage: first.map { $0.chunkIndexOnPage },
+                                          batchStart: i,
+                                          batchEnd: end,
+                                          batchSize: batch.count)
+            )
+
             try modelContext.save()
             
-            do {
-                let all = try modelContext.fetch(FetchDescriptor<ChunkRecord>())
-                print("[DEBUG] Record count after embedding update: \(all.count)")
-            } catch {
-                print("[ERROR] Fetch after embedding update failed: \(error)")
-            }
-            if let first = batch.first {
-                let docName = first.docName
-                let pageNumber = first.pageNumber
-                let chunkIndexOnPage = first.chunkIndexOnPage
-                let p = #Predicate<ChunkRecord> {
-                    $0.docName == docName &&
-                    $0.pageNumber == pageNumber &&
-                    $0.chunkIndexOnPage == chunkIndexOnPage
-                }
-                do {
-                    let fetched = try modelContext.fetch(FetchDescriptor<ChunkRecord>(predicate: p)).first
-                    print("Verify: embedding bytes = \(fetched?.embeddings?.count ?? 0), dim = \(fetched?.embeddingDim ?? -1)")
-                } catch {
-                    print("[ERROR] Fetch for verification failed: \(error)")
-                }
-            }
+            completed += batch.count
+            onProgress?(
+                DetailedEmbeddingProgress(phase: .saving,
+                                          completed: completed,
+                                          total: chunks.count,
+                                          docName: batch.last?.docName,
+                                          pageNumber: batch.last.map { $0.pageNumber },
+                                          chunkIndexOnPage: batch.last.map { $0.chunkIndexOnPage },
+                                          batchStart: i,
+                                          batchEnd: end,
+                                          batchSize: batch.count)
+            )
+
             i = end
         }
-        try debugCounts(modelContext: modelContext)
-    }
-
-    @MainActor
-    func debugCounts(modelContext: ModelContext) throws {
-        let all = try modelContext.fetch(FetchDescriptor<ChunkRecord>())
-        let withEmbedding = try modelContext.fetch(
-            FetchDescriptor<ChunkRecord>(predicate: #Predicate { $0.embeddings != nil })
+        
+        onProgress?(
+            DetailedEmbeddingProgress(phase: .done,
+                                      completed: chunks.count,
+                                      total: chunks.count,
+                                      docName: nil,
+                                      pageNumber: nil,
+                                      chunkIndexOnPage: nil,
+                                      batchStart: nil,
+                                      batchEnd: nil,
+                                      batchSize: nil)
         )
-        let withEmbeddingAndDim = try modelContext.fetch(
-            FetchDescriptor<ChunkRecord>(predicate: #Predicate { $0.embeddings != nil && $0.embeddingDim != nil })
-        )
-
-        print("Total records: \(all.count)")
-        print("Records with embedding: \(withEmbedding.count)")
-        print("Records with embedding+dim: \(withEmbeddingAndDim.count)")
-
-        if let sample = withEmbeddingAndDim.first {
-            print("Sample doc=\(sample.docName) page=\(sample.pageNumber) dim=\(sample.embeddingDim ?? -1) embBytes=\(sample.embeddings?.count ?? 0)")
-        }
     }
 }
 
