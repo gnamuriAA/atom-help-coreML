@@ -9,7 +9,7 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var model: RAGViewModel
-    @Environment(\.modelContext) var modelContext
+    @Environment(\.modelContext) private var modelContext
     var body: some View {
         VStack {
             if let qaService = model.qaService {
@@ -23,10 +23,20 @@ struct ContentView: View {
             if model.pages.isEmpty {
                 Button {
                     Task {
-                        await model.generateChunksAndStoreEmbeddings()
+                        try await model.generateChunksAndStoreEmbeddings()
                     }
                 } label: {
                     Text("Load Data!")
+                }
+            }
+        }
+        .onAppear {
+            model.configureContext(modelContext: modelContext)
+            Task {
+                do {
+                    try await model.generateChunksAndStoreEmbeddings()
+                } catch {
+                    print("Failed with error: \(error)")
                 }
             }
         }

@@ -62,4 +62,8 @@ enum AzureConfiguration {
     static let embeddingDeployment = "text-embedding-3-small"
     static let apiKey: String = ""
     static let apiVersion: String = "2024-02-01"
+
+    static let chatApiVersion = "2024-12-01-preview"
+    static let chatURL: URL? = URL(string: "https://aa-genai-train-foundry.cognitiveservices.azure.com/")
+    static let chatDeploymentModel = "gpt-4o"
 }

@@ -12,16 +12,9 @@ import Combine
 @main
 struct atom_help_coreMLApp: App {
     @StateObject var viewModel = RAGViewModel()
-    @Environment(\.modelContext) var modelContext
     var body: some Scene {
         WindowGroup {
             ContentView(model: viewModel)
-                .onAppear {
-                    viewModel.configureContext(modelContext: modelContext)
-                    Task {
-                        await viewModel.generateChunksAndStoreEmbeddings()
-                    }
-                }
         }
         .modelContainer(for: ChunkRecord.self)
     }
@@ -38,7 +31,7 @@ final class RAGViewModel: ObservableObject {
     
     init() {
         embeddingClient = AzureOpenAIEmbeddingsClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
-        chatClient = AzureChatClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
+        chatClient = AzureChatClient(endpoint: AzureConfiguration.chatURL!, deployment: AzureConfiguration.chatDeploymentModel, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.chatApiVersion)
 
         ragGenerationModel.$extractedPDFPageText
             .sink { [weak self] receivedPage in
@@ -53,7 +46,7 @@ final class RAGViewModel: ObservableObject {
     }
     
     @MainActor
-    func generateChunksAndStoreEmbeddings() async {
-        try! await ragGenerationModel.generateEmbeddings()
+    func generateChunksAndStoreEmbeddings() async throws {
+        try await ragGenerationModel.generateEmbeddings()
     }
 }
