@@ -20,7 +20,7 @@ final class RAGGenerationModel: ObservableObject {
     @Published var extractedPDFPageText: [PDFPageText] = []
 
     @MainActor
-    func generateEmbeddings(progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
+    func generateEmbeddings(progress: @escaping (DetailedEmbeddingProgress) -> Void) async throws {
         // We will receive [PDFPageText]
         extractedPDFPageText = PDFTextExtractionModel().extractTextWithPDFKit()
         

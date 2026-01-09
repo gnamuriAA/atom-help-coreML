@@ -23,8 +23,6 @@ struct ChatView: View {
             
             composer
         }
-        .navigationTitle(Text("PDF Chat"))
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var chatList: some View {
