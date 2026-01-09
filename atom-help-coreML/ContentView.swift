@@ -34,7 +34,7 @@ struct ContentView: View {
                     header
 
                     NavigationStack {
-                        ChatView(qaService: qaService)
+                        ChatView(qaService: qaService, selectedDocumentNames: $selectedDoc)
                             .environmentObject(embedProgress)
                     }
                 }

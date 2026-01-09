@@ -18,13 +18,13 @@ final class QAService {
         self.retriever = RetrieverModel(modelContext: modelContext)
     }
 
-    func answer(_ question: String) async -> String {
+    func answer(_ question: String, from pdfName: String?) async -> String {
         do {
             // 1.Embed Question
             let qVec = try await QuestionVectorGeneration.getVector(with: embeddingsClient, question: question)
             
             // 2. Retrieve Chunks
-            let top = try await retriever.topK(for: qVec)
+            let top = try await retriever.topK(for: qVec, selectedDoc: pdfName)
             if top.isEmpty {
                 return "Not found in the provided PDFs."
             }

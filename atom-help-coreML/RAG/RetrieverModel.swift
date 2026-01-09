@@ -53,17 +53,17 @@ class RetrieverModel {
         print("Total records: \(all.count)")
         print("Records with embedding: \(withEmbedding.count)")
         print("Records with embedding+dim: \(withEmbeddingAndDim.count)")
-
-        if let sample = withEmbeddingAndDim.first {
-            print("Sample doc=\(sample.docName) page=\(sample.pageNumber) dim=\(sample.embeddingDim ?? -1) embBytes=\(sample.embeddings?.count ?? 0)")
-        }
     }
 
-    @MainActor func topK(for questionEmbedding: [Float], k: Int = 6) throws -> [RetrievedChunk] {
-        try debugCounts(modelContext: modelContext)
-        let desc = FetchDescriptor<ChunkRecord>(
-            predicate: #Predicate { $0.embeddings != nil && $0.embeddingDim != nil }
-        )
+    @MainActor func topK(for questionEmbedding: [Float], selectedDoc: String? = nil, k: Int = 6) throws -> [RetrievedChunk] {
+        let predicate: Predicate<ChunkRecord>?
+        if let selectedDoc {
+            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil && $0.docName == selectedDoc }
+        } else {
+            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil }
+        }
+        
+        let desc = FetchDescriptor<ChunkRecord>(predicate: predicate)
 
         let all = try modelContext.fetch(desc)
         guard !all.isEmpty else { return [] }
