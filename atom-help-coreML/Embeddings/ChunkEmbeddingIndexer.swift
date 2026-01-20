@@ -22,6 +22,7 @@ final class ChunkEmbeddingIndexer {
     func index(chunks: [PDFChunk],
                batchSize: Int = 16,
                maxTextChars: Int = 1800,
+               dim: String = "1536",
                onProgress: ((DetailedEmbeddingProgress) -> Void)? = nil) async throws {
         
         // 1) Insert chunk records
@@ -31,7 +32,7 @@ final class ChunkEmbeddingIndexer {
         for (idx, c) in chunks.enumerated() {
             let text = c.text.prefix(maxTextChars)
             let trimmed = String(text)
-            let rec = ChunkRecord(docName: c.docName, pageNumber: c.pageNumber, chunkIndexOnPage: c.chunkIndexOnPage, text: trimmed)
+            let rec = ChunkRecord(docName: c.docName, pageNumber: c.pageNumber, chunkIndexOnPage: c.chunkIndexOnPage, text: trimmed, dimension: dim)
             modelContext.insert(rec)
             records.append(rec)
             
@@ -79,7 +80,7 @@ final class ChunkEmbeddingIndexer {
             )
             
             let vectors: [[Float]] = try await Task.detached(priority: .userInitiated) {
-                try await self.client.embed(texts: inputs)
+                try await self.client.embed(texts: inputs, with: dim)
             }.value
             
             guard vectors.count == inputs.count else {

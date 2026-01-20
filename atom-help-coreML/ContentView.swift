@@ -15,13 +15,16 @@ struct ContentView: View {
     @StateObject private var embedProgress = GlobalEmbeddingProgressViewModel()
     @State private var embeddedDoc: [String] = []
     @State private var selectedDoc: String? = nil
+    @State private var embeddings = ["512", "600", "768", "900", "1024", "1200", "1365", "1536"]
+    @State private var selectedEmbeddingDim: String? = "1536"
     
     @State private var showImporter = false
     @State private var importError: String?
+    @State private var shouldDeleteData = true
 
     var body: some View {
         TabView {
-            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc)
+            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings)
                 .tabItem {
                     Label("Chat", systemImage: "message")
                 }
@@ -33,9 +36,18 @@ struct ContentView: View {
         }
         .onAppear {
             model.configureContext(modelContext: modelContext)
+            if shouldDeleteData {
+                do {
+                    try model.deleteSavedData()
+                    shouldDeleteData = false
+                    print("deleted all the records")
+                } catch {
+                    print("Failed to delete all the records: \(error)")
+                }
+            }
             Task {
                 do {
-                    try await model.generateChunksAndStoreEmbeddings { progress in
+                    try await model.generateChunksAndStoreEmbeddings(dims: selectedEmbeddingDim ?? "1536") { progress in
                         embedProgress.update(progress)
                     }
                 } catch {
@@ -50,6 +62,17 @@ struct ContentView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text(importError ?? "")
+        }
+        .onChange(of: selectedEmbeddingDim) { oldValue, newValue in
+            Task {
+                do {
+                    try await model.generateChunksAndStoreEmbeddings(dims: selectedEmbeddingDim ?? "1536") { progress in
+                        embedProgress.update(progress)
+                    }
+                } catch {
+                    embedProgress.update(DetailedEmbeddingProgress(phase: .failed, completed: 0, total: 0, docName: error.localizedDescription, pageNumber: nil, chunkIndexOnPage: nil, batchStart: nil, batchEnd: nil, batchSize: nil))
+                }
+            }
         }
     }
 
@@ -73,16 +96,17 @@ struct ContentView: View {
 }
 
 struct PDFPickerMenu: View {
+    var title: String
     let embeddedDocs: [String]
     @Binding var selectedDoc: String?
-    let onUploadTapped: () -> Void
+    let onUploadTapped: (() -> Void)?
 
     var body: some View {
         Menu {
             Button {
                 selectedDoc = nil
             } label: {
-                Label("All PDFs", systemImage: selectedDoc == nil ? "checkmark" : "")
+                Label(title, systemImage: selectedDoc == nil ? "checkmark" : "")
             }
 
             if !embeddedDocs.isEmpty {
@@ -102,11 +126,12 @@ struct PDFPickerMenu: View {
             }
 
             Divider()
-            
-            Button {
-                onUploadTapped()
-            } label: {
-                Label("Upload New PDF", systemImage: "square.and.arrow.down")
+            if let onUploadTapped = onUploadTapped {
+                Button {
+                    onUploadTapped()
+                } label: {
+                    Label("Upload New PDF", systemImage: "square.and.arrow.down")
+                }
             }
         } label: {
             HStack(spacing: 6) {
@@ -131,6 +156,8 @@ struct AtomChatView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showImporter = false
     @State private var importError: String?
+    @Binding var selectedEmbeddingDim: String?
+    @Binding var embeddings: [String]
     
     var body: some View {
         VStack {
@@ -147,7 +174,7 @@ struct AtomChatView: View {
                     header
 
                     NavigationStack {
-                        ChatView(qaService: qaService, selectedDocumentNames: $selectedDoc)
+                        ChatView(qaService: qaService, selectedDocumentNames: $selectedDoc, selectedDimension: $selectedEmbeddingDim)
                             .environmentObject(embedProgress)
                     }
                 }
@@ -158,7 +185,7 @@ struct AtomChatView: View {
             if model.pages.isEmpty {
                 Button {
                     Task {
-                        try await model.generateChunksAndStoreEmbeddings { progress in
+                        try await model.generateChunksAndStoreEmbeddings(dims: selectedEmbeddingDim ?? "1536") { progress in
                             embedProgress.update(progress)
                         }
                     }
@@ -174,20 +201,15 @@ struct AtomChatView: View {
 
     private var header: some View {
         HStack {
-            Text("Atom Help with CoreML")
+            Text("Atom Help")
                 .font(.largeTitle)
             Spacer()
             
-            PDFPickerMenu(embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
+            PDFPickerMenu(title: "All PDFs", embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
                 showImporter = true
             }
 
-            Button {
-                reloadDocs()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
+            PDFPickerMenu(title: "Dims: \(selectedEmbeddingDim ?? "")", embeddedDocs: embeddings, selectedDoc: $selectedEmbeddingDim, onUploadTapped: nil)
         }
         .padding()
         .background(.thinMaterial)

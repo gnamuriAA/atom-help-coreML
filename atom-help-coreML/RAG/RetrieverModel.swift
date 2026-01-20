@@ -55,12 +55,12 @@ class RetrieverModel {
         print("Records with embedding+dim: \(withEmbeddingAndDim.count)")
     }
 
-    @MainActor func topK(for questionEmbedding: [Float], selectedDoc: String? = nil, k: Int = 6) throws -> [RetrievedChunk] {
+    @MainActor func topK(for questionEmbedding: [Float], selectedDoc: String? = nil, k: Int = 6, dimension: String) throws -> [RetrievedChunk] {
         let predicate: Predicate<ChunkRecord>?
         if let selectedDoc {
-            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil && $0.docName == selectedDoc }
+            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil && $0.docName == selectedDoc && dimension == $0.dimension }
         } else {
-            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil }
+            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil && dimension == $0.dimension }
         }
         
         let desc = FetchDescriptor<ChunkRecord>(predicate: predicate)

@@ -15,6 +15,7 @@ struct ChatView: View {
 
     let qaService: QAService
     @Binding var selectedDocumentNames: String?
+    @Binding var selectedDimension: String?
     
     var body: some View {
         VStack(spacing: .zero) {
@@ -80,7 +81,7 @@ struct ChatView: View {
         messages.append(.init(role: .user, text: question))
         
         Task {
-            let response = await qaService.answer(question, from: selectedDocumentNames)
+            let response = await qaService.answer(question, from: selectedDocumentNames, with: selectedDimension ?? "1536")
             await MainActor.run {
                 messages.append(.init(role: .assistant, text: response))
             }

@@ -20,7 +20,7 @@ final class RAGGenerationModel: ObservableObject {
     @Published var extractedPDFPageText: [PDFPageText] = []
 
     @MainActor
-    func generateEmbeddings(progress: @escaping (DetailedEmbeddingProgress) -> Void) async throws {
+    func generateEmbeddings(dimensions: String = "1536", progress: @escaping (DetailedEmbeddingProgress) -> Void) async throws {
         // We will receive [PDFPageText]
         extractedPDFPageText = PDFTextExtractionModel().extractTextWithPDFKit()
         
@@ -45,7 +45,7 @@ final class RAGGenerationModel: ObservableObject {
             throw NSError(domain: "RAGGenerationModel", code: 1, userInfo: [NSLocalizedDescriptionKey: "ModelContext is not available"])
         }
         let indexer = ChunkEmbeddingIndexer(client: client, modelContext: modelContext)
-        try await indexer.index(chunks: chunks, onProgress: progress)
+        try await indexer.index(chunks: chunks, dim: dimensions, onProgress: progress)
     }
 
     func configureContext(context: ModelContext) {

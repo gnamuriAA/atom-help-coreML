@@ -14,6 +14,7 @@ final class ChunkRecord {
     var pageNumber: Int
     var chunkIndexOnPage: Int
     var text: String
+    var dimension: String
     
     // Float32 bytes
     var embeddings: Data?
@@ -21,7 +22,7 @@ final class ChunkRecord {
     
     var createdAt: Date
     
-    init(docName: String, pageNumber: Int, chunkIndexOnPage: Int, text: String, embeddings: Data? = nil, embeddingDim: Int? = nil, createdAt: Date = Date()) {
+    init(docName: String, pageNumber: Int, chunkIndexOnPage: Int, text: String, embeddings: Data? = nil, embeddingDim: Int? = nil, dimension: String, createdAt: Date = Date()) {
         self.docName = docName
         self.pageNumber = pageNumber
         self.chunkIndexOnPage = chunkIndexOnPage
@@ -29,5 +30,6 @@ final class ChunkRecord {
         self.embeddings = embeddings
         self.embeddingDim = embeddingDim
         self.createdAt = createdAt
+        self.dimension = dimension
     }
 }

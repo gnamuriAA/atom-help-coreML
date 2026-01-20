@@ -30,6 +30,7 @@ final class RAGViewModel: ObservableObject {
     private(set) var embeddingClient: AzureOpenAIEmbeddingsClient
     private(set) var chatClient: AzureChatClient
     private(set) var qaService: QAService?
+    private(set) var modelContext: ModelContext?
     
     init() {
         embeddingClient = AzureOpenAIEmbeddingsClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
@@ -45,10 +46,19 @@ final class RAGViewModel: ObservableObject {
     func configureContext(modelContext: ModelContext) {
         ragGenerationModel.configureContext(context: modelContext)
         qaService = QAService(modelContext: modelContext, embeddingsClient: embeddingClient, chatClient: chatClient)
+        self.modelContext = modelContext
+    }
+
+    func deleteSavedData() throws {
+        guard let modelContext else {
+            return
+        }
+
+        try modelContext.delete(model: ChunkRecord.self)
     }
     
     @MainActor
-    func generateChunksAndStoreEmbeddings(progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
-        try await ragGenerationModel.generateEmbeddings(progress: progress)
+    func generateChunksAndStoreEmbeddings(dims: String, progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
+        try await ragGenerationModel.generateEmbeddings(dimensions: dims, progress: progress)
     }
 }

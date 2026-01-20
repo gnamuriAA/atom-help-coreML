@@ -22,7 +22,7 @@ struct AzureOpenAIEmbeddingsClient {
         let data: [Item]
     }
 
-    func embed(texts: [String]) async throws -> [[Float]] {
+    func embed(texts: [String], with dim: String = "1536") async throws -> [[Float]] {
         var url = endpoint
         url.append(path: "openai/deployments/\(deployment)/embeddings")
         var comps = URLComponents(url: url, resolvingAgainstBaseURL: false)!
@@ -33,6 +33,7 @@ struct AzureOpenAIEmbeddingsClient {
         request.httpMethod = "POST"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(apiKey, forHTTPHeaderField: "api-key")
+        request.setValue(dim, forHTTPHeaderField: "dimensions")
         
         let body: [String: Any] = ["input": texts, "model": "text-embedding-3-small"]
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
