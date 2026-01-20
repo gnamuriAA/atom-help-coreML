@@ -58,7 +58,29 @@ final class RAGViewModel: ObservableObject {
     }
     
     @MainActor
-    func generateChunksAndStoreEmbeddings(dims: String, progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
-        try await ragGenerationModel.generateEmbeddings(dimensions: dims, progress: progress)
+    func generateChunksAndStoreEmbeddings(selectedDoc: String? = nil, dims: String, progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
+        if !(try hasAlreadyGeneratedEmbeddings(for: dims, selectedDoc: selectedDoc)) {
+            print("There are no generated embeddings for the selected document \(selectedDoc) for dimensions \(dims). Generating now...")
+            try await ragGenerationModel.generateEmbeddings(dimensions: dims, progress: progress)
+        }
     }
+
+    func hasAlreadyGeneratedEmbeddings(for dims: String, selectedDoc: String?) throws -> Bool {
+        guard let modelContext else {
+            return false
+        }
+        let predicate: Predicate<ChunkRecord>?
+        if let selectedDoc {
+            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil && $0.docName == selectedDoc && dims == $0.dimension }
+        } else {
+            predicate = #Predicate { $0.embeddings != nil && $0.embeddingDim != nil && dims == $0.dimension }
+        }
+        
+        let desc = FetchDescriptor<ChunkRecord>(predicate: predicate)
+        
+        let all = try modelContext.fetch(desc)
+        guard !all.isEmpty else { return false }
+        return true
+    }
+
 }

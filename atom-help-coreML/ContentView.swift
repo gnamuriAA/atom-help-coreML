@@ -21,10 +21,13 @@ struct ContentView: View {
     @State private var showImporter = false
     @State private var importError: String?
     @State private var shouldDeleteData = true
+    @State private var messages: [ChatMessage] = [
+        .init(role: .assistant, text: "Ask me anything about the uploaded documents!")
+    ]
 
     var body: some View {
         TabView {
-            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings)
+            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings, messages: $messages)
                 .tabItem {
                     Label("Chat", systemImage: "message")
                 }
@@ -47,7 +50,7 @@ struct ContentView: View {
             }
             Task {
                 do {
-                    try await model.generateChunksAndStoreEmbeddings(dims: selectedEmbeddingDim ?? "1536") { progress in
+                    try await model.generateChunksAndStoreEmbeddings(selectedDoc: selectedDoc, dims: selectedEmbeddingDim ?? "1536") { progress in
                         embedProgress.update(progress)
                     }
                 } catch {
@@ -66,7 +69,18 @@ struct ContentView: View {
         .onChange(of: selectedEmbeddingDim) { oldValue, newValue in
             Task {
                 do {
-                    try await model.generateChunksAndStoreEmbeddings(dims: selectedEmbeddingDim ?? "1536") { progress in
+                    try await model.generateChunksAndStoreEmbeddings(selectedDoc: selectedDoc, dims: selectedEmbeddingDim ?? "1536") { progress in
+                        embedProgress.update(progress)
+                    }
+                } catch {
+                    embedProgress.update(DetailedEmbeddingProgress(phase: .failed, completed: 0, total: 0, docName: error.localizedDescription, pageNumber: nil, chunkIndexOnPage: nil, batchStart: nil, batchEnd: nil, batchSize: nil))
+                }
+            }
+        }
+        .onChange(of: selectedDoc) { oldValue, newValue in
+            Task {
+                do {
+                    try await model.generateChunksAndStoreEmbeddings(selectedDoc: selectedDoc, dims: selectedEmbeddingDim ?? "1536") { progress in
                         embedProgress.update(progress)
                     }
                 } catch {
@@ -158,6 +172,7 @@ struct AtomChatView: View {
     @State private var importError: String?
     @Binding var selectedEmbeddingDim: String?
     @Binding var embeddings: [String]
+    @Binding var messages: [ChatMessage]
     
     var body: some View {
         VStack {
@@ -174,7 +189,7 @@ struct AtomChatView: View {
                     header
 
                     NavigationStack {
-                        ChatView(qaService: qaService, selectedDocumentNames: $selectedDoc, selectedDimension: $selectedEmbeddingDim)
+                        ChatView(messages: $messages, qaService: qaService, selectedDocumentNames: $selectedDoc, selectedDimension: $selectedEmbeddingDim)
                             .environmentObject(embedProgress)
                     }
                 }
@@ -185,7 +200,7 @@ struct AtomChatView: View {
             if model.pages.isEmpty {
                 Button {
                     Task {
-                        try await model.generateChunksAndStoreEmbeddings(dims: selectedEmbeddingDim ?? "1536") { progress in
+                        try await model.generateChunksAndStoreEmbeddings(selectedDoc: selectedDoc, dims: selectedEmbeddingDim ?? "1536") { progress in
                             embedProgress.update(progress)
                         }
                     }
@@ -207,6 +222,9 @@ struct AtomChatView: View {
             
             PDFPickerMenu(title: "All PDFs", embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
                 showImporter = true
+            }
+            .onAppear {
+                reloadDocs()
             }
 
             PDFPickerMenu(title: "Dims: \(selectedEmbeddingDim ?? "")", embeddedDocs: embeddings, selectedDoc: $selectedEmbeddingDim, onUploadTapped: nil)

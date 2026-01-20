@@ -9,9 +9,7 @@ import SwiftUI
 
 struct ChatView: View {
     @State private var input: String = ""
-    @State private var messages: [ChatMessage] = [
-        .init(role: .assistant, text: "Ask me anything about the uploaded documents!")
-    ]
+    @Binding var messages: [ChatMessage]
 
     let qaService: QAService
     @Binding var selectedDocumentNames: String?
