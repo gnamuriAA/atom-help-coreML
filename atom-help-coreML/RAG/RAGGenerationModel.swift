@@ -27,7 +27,7 @@ final class RAGGenerationModel: ObservableObject {
     }
 
     @MainActor
-    func generateEmbeddings(dimensions: String = "1536", progress: @escaping (DetailedEmbeddingProgress) -> Void) async throws {
+    func generateEmbeddings(dimensions: String = "1536", with choice: Choice, progress: @escaping (DetailedEmbeddingProgress) -> Void) async throws {
         // We will receive [PDFPageText]
         extractedPDFPageText = PDFTextExtractionModel().extractTextWithPDFKit()
         
@@ -40,17 +40,15 @@ final class RAGGenerationModel: ObservableObject {
             chunks.append(contentsOf: generatedChunks)
         }
         
-        // Build Client and generate embeddings for chunks
-        guard let azureURL = AzureConfiguration.url else {
-            return
-        }
-        // Create Azure client
-        let client = NaturalLanguageEmbedding()
-//        let client = AzureOpenAIEmbeddingsClient(endpoint: azureURL, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
-        
         // Indexer which generates Embeddings and we will store them to the SwiftData
         guard let modelContext else {
             throw NSError(domain: "RAGGenerationModel", code: 1, userInfo: [NSLocalizedDescriptionKey: "ModelContext is not available"])
+        }
+        var client: EmbeddingsProvider
+        if choice == .azure {
+            client = azureClient
+        } else {
+            client = localEmbedding
         }
         let indexer = ChunkEmbeddingIndexer(client: client, modelContext: modelContext)
         try await indexer.index(chunks: chunks, dim: dimensions, onProgress: progress)

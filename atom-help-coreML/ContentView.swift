@@ -24,11 +24,10 @@ struct ContentView: View {
     @State private var messages: [ChatMessage] = [
         .init(role: .assistant, text: "Ask me anything about the uploaded documents!")
     ]
-    @State var shouldUseLocalLLM: Bool = false
 
     var body: some View {
         TabView {
-            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings, messages: $messages, shouldUseLocalLLM: $shouldUseLocalLLM)
+            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings, messages: $messages, choice: $model.selectedChoice)
                 .tabItem {
                     Label("Chat", systemImage: "message")
                 }
@@ -178,10 +177,10 @@ struct AtomChatView: View {
     @Binding var selectedEmbeddingDim: String?
     @Binding var embeddings: [String]
     @Binding var messages: [ChatMessage]
-    @Binding var shouldUseLocalLLM: Bool
+    @Binding var choice: String?
     
     var chatProvider: ChatProvider {
-        shouldUseLocalLLM ? model.localChatProvider : model.azureChatProvider
+        model.localChatProvider
     }
     
     var body: some View {
@@ -229,19 +228,16 @@ struct AtomChatView: View {
             Text("Atom Help")
                 .font(.largeTitle)
             HStack {
-                Toggle(isOn: $shouldUseLocalLLM) {
-                    Text("On Device LLM")
-                        .font(.subheadline)
-                }
-                Spacer()
                 PDFPickerMenu(title: "All PDFs", embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
                     showImporter = true
                 }
                 .onAppear {
                     reloadDocs()
                 }
-                
+                Spacer()
                 PDFPickerMenu(title: "Dims: \(selectedEmbeddingDim ?? "")", embeddedDocs: embeddings, selectedDoc: $selectedEmbeddingDim, onUploadTapped: nil)
+                Spacer()
+                PDFPickerMenu(title: "\(choice ?? "")", embeddedDocs: Choice.allCases.map({ $0.rawValue }), selectedDoc: $model.selectedChoice, onUploadTapped: nil)
             }
         }
         .padding()

@@ -24,6 +24,7 @@ struct atom_help_coreMLApp: App {
 
 final class RAGViewModel: ObservableObject {
     @Published var pages: [PDFPageText] = []
+    @Published var selectedChoice: String? = Choice.localEmbeddingAndLLM.rawValue
     private var ragGenerationModel: RAGGenerationModel = RAGGenerationModel()
     private var cancellable = Set<AnyCancellable>()
     private(set) var embeddingClient: EmbeddingsProvider
@@ -62,7 +63,7 @@ final class RAGViewModel: ObservableObject {
     func generateChunksAndStoreEmbeddings(selectedDoc: String? = nil, dims: String, progress: @escaping (DetailedEmbeddingProgress) -> Void ) async throws {
         if !(try hasAlreadyGeneratedEmbeddings(for: dims, selectedDoc: selectedDoc)) {
             print("There are no generated embeddings for the selected document \(selectedDoc) for dimensions \(dims). Generating now...")
-            try await ragGenerationModel.generateEmbeddings(dimensions: dims, progress: progress)
+            try await ragGenerationModel.generateEmbeddings(dimensions: dims, with: Choice(rawValue: selectedChoice!)!, progress: progress)
         }
     }
 
