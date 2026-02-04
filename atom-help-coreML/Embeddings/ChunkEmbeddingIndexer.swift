@@ -9,10 +9,10 @@ import Foundation
 import SwiftData
 
 final class ChunkEmbeddingIndexer {
-    private let client: AzureOpenAIEmbeddingsClient
+    private let client: EmbeddingsProvider
     private let modelContext: ModelContext
 
-    init(client: AzureOpenAIEmbeddingsClient, modelContext: ModelContext) {
+    init(client: EmbeddingsProvider, modelContext: ModelContext) {
         self.client = client
         self.modelContext = modelContext
     }

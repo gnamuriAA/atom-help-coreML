@@ -26,14 +26,15 @@ final class RAGViewModel: ObservableObject {
     @Published var pages: [PDFPageText] = []
     private var ragGenerationModel: RAGGenerationModel = RAGGenerationModel()
     private var cancellable = Set<AnyCancellable>()
-    private(set) var embeddingClient: AzureOpenAIEmbeddingsClient
+    private(set) var embeddingClient: EmbeddingsProvider
     private(set) var azureChatProvider: ChatProvider
     private(set) var localChatProvider: ChatProvider
     private(set) var qaService: QAService?
     private(set) var modelContext: ModelContext?
     
     init() {
-        embeddingClient = AzureOpenAIEmbeddingsClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
+//        embeddingClient = AzureOpenAIEmbeddingsClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
+        embeddingClient = NaturalLanguageEmbedding()
         azureChatProvider = AzureChatClient(endpoint: AzureConfiguration.chatURL!, deployment: AzureConfiguration.chatDeploymentModel, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.chatApiVersion)
         localChatProvider = OnDeviceLLMClient(instruction: PromptBuilder.systemPrompt())
         ragGenerationModel.$extractedPDFPageText

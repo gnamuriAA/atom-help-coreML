@@ -7,7 +7,12 @@
 
 import Foundation
 
-struct AzureOpenAIEmbeddingsClient {
+protocol EmbeddingsProvider {
+    func embed(texts: [String], with dim: String) async throws -> [[Float]]
+    func embed(text: String) async throws -> [Float]
+}
+
+struct AzureOpenAIEmbeddingsClient: EmbeddingsProvider {
     let endpoint: URL
     let deployment: String
     let apiKey: String

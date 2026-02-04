@@ -18,6 +18,13 @@ final class RAGGenerationModel: ObservableObject {
     
     private var modelContext: ModelContext?
     @Published var extractedPDFPageText: [PDFPageText] = []
+    private let azureClient: EmbeddingsProvider
+    private let localEmbedding: EmbeddingsProvider
+    
+    init() {
+        azureClient = AzureOpenAIEmbeddingsClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
+        localEmbedding = NaturalLanguageEmbedding()
+    }
 
     @MainActor
     func generateEmbeddings(dimensions: String = "1536", progress: @escaping (DetailedEmbeddingProgress) -> Void) async throws {
@@ -38,7 +45,8 @@ final class RAGGenerationModel: ObservableObject {
             return
         }
         // Create Azure client
-        let client = AzureOpenAIEmbeddingsClient(endpoint: azureURL, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
+        let client = NaturalLanguageEmbedding()
+//        let client = AzureOpenAIEmbeddingsClient(endpoint: azureURL, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
         
         // Indexer which generates Embeddings and we will store them to the SwiftData
         guard let modelContext else {

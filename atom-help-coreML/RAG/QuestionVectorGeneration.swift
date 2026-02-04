@@ -8,7 +8,7 @@
 import Foundation
 
 class QuestionVectorGeneration {
-    static func getVector(with client: AzureOpenAIEmbeddingsClient, question: String) async throws -> [Float] {
+    static func getVector(with client: EmbeddingsProvider, question: String) async throws -> [Float] {
         try await client.embed(text: question)
     }
 }

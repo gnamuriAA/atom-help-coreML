@@ -32,23 +32,7 @@
             endingColumnNumber = "9223372036854775807"
             startingLineNumber = "41"
             endingLineNumber = "41"
-            landmarkName = "index(chunks:batchSize:maxTextChars:onProgress:)"
-            landmarkType = "7">
-         </BreakpointContent>
-      </BreakpointProxy>
-      <BreakpointProxy
-         BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
-         <BreakpointContent
-            uuid = "352CA8DC-5A1C-4FCB-A10C-570EA82F02E0"
-            shouldBeEnabled = "Yes"
-            ignoreCount = "0"
-            continueAfterRunningActions = "No"
-            filePath = "atom-help-coreML/Embeddings/ChunkEmbeddingIndexer.swift"
-            startingColumnNumber = "9223372036854775807"
-            endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "115"
-            endingLineNumber = "115"
-            landmarkName = "index(chunks:batchSize:maxTextChars:onProgress:)"
+            landmarkName = "index(chunks:batchSize:maxTextChars:dim:onProgress:)"
             landmarkType = "7">
          </BreakpointContent>
       </BreakpointProxy>

@@ -225,25 +225,24 @@ struct AtomChatView: View {
     }
 
     private var header: some View {
-        HStack {
+        VStack {
             Text("Atom Help")
                 .font(.largeTitle)
-            Spacer()
             HStack {
                 Toggle(isOn: $shouldUseLocalLLM) {
                     Text("On Device LLM")
                         .font(.subheadline)
                 }
+                Spacer()
+                PDFPickerMenu(title: "All PDFs", embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
+                    showImporter = true
+                }
+                .onAppear {
+                    reloadDocs()
+                }
+                
+                PDFPickerMenu(title: "Dims: \(selectedEmbeddingDim ?? "")", embeddedDocs: embeddings, selectedDoc: $selectedEmbeddingDim, onUploadTapped: nil)
             }
-            
-            PDFPickerMenu(title: "All PDFs", embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
-                showImporter = true
-            }
-            .onAppear {
-                reloadDocs()
-            }
-
-            PDFPickerMenu(title: "Dims: \(selectedEmbeddingDim ?? "")", embeddedDocs: embeddings, selectedDoc: $selectedEmbeddingDim, onUploadTapped: nil)
         }
         .padding()
         .background(.thinMaterial)

@@ -8,10 +8,10 @@
 import SwiftData
 
 final class QAService {
-    private let embeddingsClient: AzureOpenAIEmbeddingsClient
+    private let embeddingsClient: EmbeddingsProvider
     private let retriever: RetrieverModel
 
-    init(modelContext: ModelContext, embeddingsClient: AzureOpenAIEmbeddingsClient) {
+    init(modelContext: ModelContext, embeddingsClient: EmbeddingsProvider) {
         self.embeddingsClient = embeddingsClient
         self.retriever = RetrieverModel(modelContext: modelContext)
     }
