@@ -36,6 +36,10 @@ struct ContentView: View {
                 .tabItem {
                     Label("PDFs", systemImage: "doc.text")
                 }
+            TableViews()
+                .tabItem {
+                    Label("PDF Tables", systemImage: "doc.text")
+                }
         }
         .onAppear {
             model.configureContext(modelContext: modelContext)
