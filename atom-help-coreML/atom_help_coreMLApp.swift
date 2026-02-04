@@ -22,20 +22,20 @@ struct atom_help_coreMLApp: App {
     }
 }
 
-
 final class RAGViewModel: ObservableObject {
     @Published var pages: [PDFPageText] = []
     private var ragGenerationModel: RAGGenerationModel = RAGGenerationModel()
     private var cancellable = Set<AnyCancellable>()
     private(set) var embeddingClient: AzureOpenAIEmbeddingsClient
-    private(set) var chatClient: AzureChatClient
+    private(set) var azureChatProvider: ChatProvider
+    private(set) var localChatProvider: ChatProvider
     private(set) var qaService: QAService?
     private(set) var modelContext: ModelContext?
     
     init() {
         embeddingClient = AzureOpenAIEmbeddingsClient(endpoint: AzureConfiguration.url!, deployment: AzureConfiguration.embeddingDeployment, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.apiVersion)
-        chatClient = AzureChatClient(endpoint: AzureConfiguration.chatURL!, deployment: AzureConfiguration.chatDeploymentModel, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.chatApiVersion)
-
+        azureChatProvider = AzureChatClient(endpoint: AzureConfiguration.chatURL!, deployment: AzureConfiguration.chatDeploymentModel, apiKey: AzureConfiguration.apiKey, apiVersion: AzureConfiguration.chatApiVersion)
+        localChatProvider = OnDeviceLLMClient(instruction: PromptBuilder.systemPrompt())
         ragGenerationModel.$extractedPDFPageText
             .sink { [weak self] receivedPage in
                 self?.pages = receivedPage
@@ -45,7 +45,7 @@ final class RAGViewModel: ObservableObject {
 
     func configureContext(modelContext: ModelContext) {
         ragGenerationModel.configureContext(context: modelContext)
-        qaService = QAService(modelContext: modelContext, embeddingsClient: embeddingClient, chatClient: chatClient)
+        qaService = QAService(modelContext: modelContext, embeddingsClient: embeddingClient)
         self.modelContext = modelContext
     }
 

@@ -7,7 +7,11 @@
 
 import Foundation
 
-struct AzureChatClient {
+protocol ChatProvider {
+    func chat(system: String, user: String) async throws -> String
+}
+
+struct AzureChatClient: ChatProvider {
     let endpoint: URL
     let deployment: String
     let apiKey: String

@@ -24,10 +24,11 @@ struct ContentView: View {
     @State private var messages: [ChatMessage] = [
         .init(role: .assistant, text: "Ask me anything about the uploaded documents!")
     ]
+    @State var shouldUseLocalLLM: Bool = false
 
     var body: some View {
         TabView {
-            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings, messages: $messages)
+            AtomChatView(model: model, embedProgress: embedProgress, selectedDoc: $selectedDoc, embeddedDoc: $embeddedDoc, selectedEmbeddingDim: $selectedEmbeddingDim, embeddings: $embeddings, messages: $messages, shouldUseLocalLLM: $shouldUseLocalLLM)
                 .tabItem {
                     Label("Chat", systemImage: "message")
                 }
@@ -177,6 +178,11 @@ struct AtomChatView: View {
     @Binding var selectedEmbeddingDim: String?
     @Binding var embeddings: [String]
     @Binding var messages: [ChatMessage]
+    @Binding var shouldUseLocalLLM: Bool
+    
+    var chatProvider: ChatProvider {
+        shouldUseLocalLLM ? model.localChatProvider : model.azureChatProvider
+    }
     
     var body: some View {
         VStack {
@@ -193,7 +199,7 @@ struct AtomChatView: View {
                     header
 
                     NavigationStack {
-                        ChatView(messages: $messages, qaService: qaService, selectedDocumentNames: $selectedDoc, selectedDimension: $selectedEmbeddingDim)
+                        ChatView(messages: $messages, qaService: qaService, selectedDocumentNames: $selectedDoc, selectedDimension: $selectedEmbeddingDim, chatClient: chatProvider)
                             .environmentObject(embedProgress)
                     }
                 }
@@ -223,6 +229,12 @@ struct AtomChatView: View {
             Text("Atom Help")
                 .font(.largeTitle)
             Spacer()
+            HStack {
+                Toggle(isOn: $shouldUseLocalLLM) {
+                    Text("On Device LLM")
+                        .font(.subheadline)
+                }
+            }
             
             PDFPickerMenu(title: "All PDFs", embeddedDocs: embeddedDoc, selectedDoc: $selectedDoc) {
                 showImporter = true

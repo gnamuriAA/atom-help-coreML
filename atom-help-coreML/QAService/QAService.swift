@@ -9,16 +9,14 @@ import SwiftData
 
 final class QAService {
     private let embeddingsClient: AzureOpenAIEmbeddingsClient
-    private let chatClient: AzureChatClient
     private let retriever: RetrieverModel
 
-    init(modelContext: ModelContext, embeddingsClient: AzureOpenAIEmbeddingsClient, chatClient: AzureChatClient) {
+    init(modelContext: ModelContext, embeddingsClient: AzureOpenAIEmbeddingsClient) {
         self.embeddingsClient = embeddingsClient
-        self.chatClient = chatClient
         self.retriever = RetrieverModel(modelContext: modelContext)
     }
 
-    func answer(_ question: String, from pdfName: String?, with dimension: String) async -> String {
+    func answer(_ question: String, from pdfName: String?, with dimension: String, chatClient: ChatProvider) async -> String {
         do {
             // 1.Embed Question
             let qVec = try await QuestionVectorGeneration.getVector(with: embeddingsClient, question: question)
